@@ -2,16 +2,17 @@
 
 #include <LovyanGFX.hpp>
 
+#include "units.h"
+
 namespace gauge {
 
-// One look for the gauge. Pressure is always handed over in kg/cm2; a theme
-// that shows another unit converts it itself.
+// One look for the gauge. A theme draws its dial in whichever unit is chosen.
+// Pressure is always handed over in kg/cm2.
 struct Theme {
   const char* id;    // remembered by the board, so never change it later
   const char* name;
-  float fullScale;   // kg/cm2 at the end of the dial
-  void (*drawFace)(lgfx::LovyanGFX& g);                    // what never moves
-  void (*drawReading)(lgfx::LovyanGFX& g, float kgPerCm2);  // what does
+  void (*drawFace)(lgfx::LovyanGFX& g, const Unit& unit);  // what never moves
+  void (*drawReading)(lgfx::LovyanGFX& g, const Unit& unit, float kgPerCm2);  // what does
 };
 
 }  // namespace gauge

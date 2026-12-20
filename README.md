@@ -48,22 +48,32 @@ ESP32-S3: "Wrong boot mode detected (0x4)" means GPIO46 is being held high.
 Nothing may be connected to it. On the usual S3 board the pins run
 `8, 3, 46, 9, 10, 11, 12`, so a wire meant for 9 easily lands on 46.
 
-## Themes
+## Themes and units
 
 | Theme | Look |
 |---|---|
-| Stock (default) | Copy of the original 1990 oil pressure gauge, 0 to 6 kg/cm2, with the same uneven spacing |
-| Alt 1 | The first design: wide sweep, 0 to 120 psi, orange needle and a number |
+| Stock (default) | Copy of the original 1990 oil pressure gauge, with the same uneven spacing |
+| Alt 1 | The first design: wide even sweep, orange needle and a number |
 
-Press the BOOT button on the board while the gauge is running to step to the
-next theme. The board remembers the choice when it is switched off. Do not hold
-BOOT while powering up: that starts upload mode instead.
+| Unit | Dial |
+|---|---|
+| kg/cm2 (default) | 0, 2, 4, 6 |
+| psi | 0, 30, 60, 90 |
 
-Below 0.5 kg/cm2 every theme shows its warning in red. The knob covers 0 to
-6 kg/cm2, so on Alt 1 it stops at about 85 of 120 psi.
+Use the BOOT button while the gauge is running:
+
+- **Tap:** next theme
+- **Hold for 3 seconds:** next unit
+
+Every theme works with every unit, and the board remembers both when it is
+switched off. Do not hold BOOT while powering up: that starts upload mode
+instead. RST only restarts the board.
+
+Below 0.5 kg/cm2 (about 7 psi) every theme shows its warning in red. The knob
+covers 0 to 6 kg/cm2, which is 85 psi, so it stops just short of 90.
 
 To add a theme, copy a file in `src/themes/`, give it its own namespace and id,
-and add it to the list in `src/themes.h`.
+and add it to the list in `src/themes.h`. Units are listed in `src/units.h`.
 
 ## What you should see
 

@@ -1,8 +1,10 @@
 #include <Arduino.h>
 #include <Preferences.h>
 
+#include "button.h"
 #include "config.h"
 #include "themes.h"
+#include "units.h"
 
 class Screen : public lgfx::LGFX_Device {
   lgfx::Panel_GC9A01 panel_;
@@ -48,9 +50,12 @@ static Screen screen;
 static LGFX_Sprite face(&screen);
 static LGFX_Sprite frame(&screen);
 static Preferences settings;
+static Button button;
 static int themeIndex = 0;
+static int unitIndex = 0;
 
 static const gauge::Theme& theme() { return gauge::THEMES[themeIndex]; }
+static const gauge::Unit& unit() { return gauge::UNITS[unitIndex]; }
 
 // Boards differ in which USB socket carries the log, so write to both. A line
 // that does not fit is dropped: the gauge must never wait for a computer.
@@ -66,34 +71,35 @@ static void logf(const char* format, Args... args) {
 
 static void show(float pressure) {
   face.pushSprite(&frame, 0, 0);
-  theme().drawReading(frame, pressure);
+  theme().drawReading(frame, unit(), pressure);
   frame.pushSprite(0, 0);
 }
 
-// Picks up the theme used last time, or the first one if there is none.
-static void loadTheme() {
+// Picks up the theme and unit used last time, or the first ones if there are none.
+static void loadSettings() {
   settings.begin("gauge", false);
-  const String saved = settings.getString("theme", "");
+  const String savedTheme = settings.getString("theme", "");
   for (int i = 0; i < gauge::THEME_COUNT; ++i) {
-    if (saved == gauge::THEMES[i].id) themeIndex = i;
+    if (savedTheme == gauge::THEMES[i].id) themeIndex = i;
+  }
+  const String savedUnit = settings.getString("unit", "");
+  for (int i = 0; i < gauge::UNIT_COUNT; ++i) {
+    if (savedUnit == gauge::UNITS[i].id) unitIndex = i;
   }
 }
 
 static void nextTheme() {
   themeIndex = (themeIndex + 1) % gauge::THEME_COUNT;
-  theme().drawFace(face);
+  theme().drawFace(face, unit());
   settings.putString("theme", theme().id);
   logf("theme: %s\n", theme().name);
 }
 
-// True once per press. One look per frame (about 40 ms) is slow enough to
-// ignore contact bounce and quick enough to catch a normal tap.
-static bool buttonPressed() {
-  static bool wasDown = false;
-  const bool down = digitalRead(PIN_BUTTON) == LOW;
-  const bool pressed = down && !wasDown;
-  wasDown = down;
-  return pressed;
+static void nextUnit() {
+  unitIndex = (unitIndex + 1) % gauge::UNIT_COUNT;
+  theme().drawFace(face, unit());
+  settings.putString("unit", unit().id);
+  logf("unit: %s\n", unit().label);
 }
 
 static float readMillivolts() {
@@ -116,7 +122,7 @@ static void startupSweep() {
   uint32_t elapsed;
   while ((elapsed = millis() - start) < DURATION_MS) {
     const float t = (float)elapsed / DURATION_MS;
-    show(theme().fullScale * (1.0f - fabsf(2.0f * t - 1.0f)));
+    show(gauge::fullScale(unit()) * (1.0f - fabsf(2.0f * t - 1.0f)));
     delay(1);
   }
 }
@@ -149,8 +155,8 @@ void setup() {
     }
   }
 
-  loadTheme();
-  theme().drawFace(face);
+  loadSettings();
+  theme().drawFace(face, unit());
   startupSweep();
 }
 
@@ -160,8 +166,12 @@ void loop() {
   static uint32_t lastLog = 0;
   static uint32_t frames = 0;
 
-  // The button, or the letter t sent over USB, moves to the next theme.
-  if (buttonPressed() || Serial.read() == 't') nextTheme();
+  // A tap changes the theme and a 3 second hold the unit. For testing, the
+  // letters t and u sent over USB do the same.
+  const Button::Event event = button.update(digitalRead(PIN_BUTTON) == LOW, millis());
+  const int command = Serial.read();
+  if (event == Button::TAP || command == 't') nextTheme();
+  if (event == Button::HOLD || command == 'u') nextUnit();
 
   const float mv = readMillivolts();
   const float target = pressureFromMillivolts(mv);
@@ -176,8 +186,8 @@ void loop() {
 
   if (now - lastLog >= 500) {
     lastLog = now;
-    logf("%7.1fs  input %4.0f mV  ->  %4.2f kg/cm2   (theme %s, frame %u, %u ms)\n",
-         now / 1000.0f, mv, target, theme().name, (unsigned)frames,
+    logf("%7.1fs  input %4.0f mV  ->  %4.2f kg/cm2   (theme %s, unit %s, frame %u, %u ms)\n",
+         now / 1000.0f, mv, target, theme().name, unit().label, (unsigned)frames,
          (unsigned)(dt * 1000.0f));
   }
   delay(1);
