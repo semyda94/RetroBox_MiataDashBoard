@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 
+#include "alarm.h"
 #include "button.h"
 #include "config.h"
 #include "themes.h"
@@ -51,6 +52,7 @@ static LGFX_Sprite face(&screen);
 static LGFX_Sprite frame(&screen);
 static Preferences settings;
 static Button button;
+static LowPressureAlarm alarm_;
 static int themeIndex = 0;
 static int unitIndex = 0;
 
@@ -69,9 +71,10 @@ static void logf(const char* format, Args... args) {
   if (Serial0.availableForWrite() >= length) Serial0.write((const uint8_t*)text, length);
 }
 
-static void show(float pressure) {
+static void show(float pressure, gauge::Warning warning = gauge::Warning::NONE) {
   face.pushSprite(&frame, 0, 0);
-  theme().drawReading(frame, unit(), pressure);
+  theme().drawReading(frame, unit(), pressure, warning);
+  if (warning == gauge::Warning::RED_SCREEN) gauge::floodRed(frame);
   frame.pushSprite(0, 0);
 }
 
@@ -165,29 +168,39 @@ void loop() {
   static uint32_t lastFrame = millis();
   static uint32_t lastLog = 0;
   static uint32_t frames = 0;
+  static bool testing = false;
+  static uint32_t testSince = 0;
 
   // A tap changes the theme and a 3 second hold the unit. For testing, the
-  // letters t and u sent over USB do the same.
+  // letters t and u sent over USB do the same, and w acts out 5 seconds
+  // without oil pressure.
   const Button::Event event = button.update(digitalRead(PIN_BUTTON) == LOW, millis());
   const int command = Serial.read();
   if (event == Button::TAP || command == 't') nextTheme();
   if (event == Button::HOLD || command == 'u') nextUnit();
 
+  if (command == 'w') {
+    testing = true;
+    testSince = millis();
+  }
+  if (testing && millis() - testSince >= 5000) testing = false;
+
   const float mv = readMillivolts();
-  const float target = pressureFromMillivolts(mv);
+  const float target = testing ? 0.0f : pressureFromMillivolts(mv);
 
   // Ease toward the reading so the needle moves like a real one.
   const uint32_t now = millis();
   const float dt = (now - lastFrame) / 1000.0f;
   lastFrame = now;
   shown += (target - shown) * (1.0f - expf(-dt / 0.12f));
-  show(shown);
+  show(shown, alarm_.update(target, now));  // the warning does not wait for the needle
   ++frames;
 
   if (now - lastLog >= 500) {
     lastLog = now;
-    logf("%7.1fs  input %4.0f mV  ->  %4.2f kg/cm2   (theme %s, unit %s, frame %u, %u ms)\n",
-         now / 1000.0f, mv, target, theme().name, unit().label, (unsigned)frames,
+    logf("%7.1fs  input %4.0f mV  ->  %4.2f kg/cm2   (theme %s, unit %s, oil %s, frame %u, %u ms)\n",
+         now / 1000.0f, mv, target, theme().name, unit().label,
+         alarm_.flashing() ? "FLASHING" : (alarm_.low() ? "low" : "ok"), (unsigned)frames,
          (unsigned)(dt * 1000.0f));
   }
   delay(1);

@@ -69,11 +69,31 @@ Every theme works with every unit, and the board remembers both when it is
 switched off. Do not hold BOOT while powering up: that starts upload mode
 instead. RST only restarts the board.
 
-Below 0.5 kg/cm2 (about 7 psi) every theme shows its warning in red. The knob
-covers 0 to 6 kg/cm2, which is 85 psi, so it stops just short of 90.
+The knob covers 0 to 6 kg/cm2, which is 85 psi, so it stops just short of 90.
 
 To add a theme, copy a file in `src/themes/`, give it its own namespace and id,
 and add it to the list in `src/themes.h`. Units are listed in `src/units.h`.
+
+## Low pressure warning
+
+Below 0.8 kg/cm2 (about 11 psi) for half a second, the whole screen flashes red
+twice a second. It stops once the pressure is back above 1.0 kg/cm2. For the
+first 5 seconds after power-on there is only a steady red sign, to give the
+engine time to build pressure.
+
+| 1990 1.6 engine | Normal pressure |
+|---|---|
+| 1000 rpm | 2.0 to 3.0 kg/cm2 (28 to 43 psi) |
+| 3000 rpm | 3.0 to 4.0 kg/cm2 (43 to 57 psi) |
+
+Source: [Moss Miata, 1990 specifications](https://mossmiata.com/miata-1990). The
+0.8 limit is a warm idle minimum quoted on a forum, not checked against the
+workshop manual.
+
+**The gauge does not know the engine speed, so it cannot tell that a pressure
+fine at idle is too low at high rpm.** Keep an eye on the needle.
+
+The levels and timing are in `src/config.h`.
 
 ## What you should see
 

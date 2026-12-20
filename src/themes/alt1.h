@@ -74,14 +74,15 @@ inline void drawFace(lgfx::LovyanGFX& g, const Unit& unit) {
   drawUnitLabel(g, unit.label, cx, 221);
 }
 
-inline void drawReading(lgfx::LovyanGFX& g, const Unit& unit, float kgPerCm2) {
+inline void drawReading(lgfx::LovyanGFX& g, const Unit& unit, float kgPerCm2, Warning warning) {
   const int cx = lroundf(PIVOT.x), cy = lroundf(PIVOT.y);
   g.setTextDatum(textdatum_t::middle_center);
   g.setFont(&fonts::FreeSansBold18pt7b);
-  g.setTextColor(kgPerCm2 < PRESSURE_WARN ? RED : WHITE);
+  g.setTextColor(warning == Warning::STEADY ? RED : WHITE);
   g.drawFloat(kgPerCm2 * unit.perKgCm2, unit.decimals, cx, 196);
 
-  radialLine(g, angleFromPressure(unit, kgPerCm2), -18, 98, 4.0f, 1.2f, NEEDLE);
+  radialLine(g, angleFromPressure(unit, kgPerCm2), -18, 98, 4.0f, 1.2f,
+             warning == Warning::RED_SCREEN ? WHITE : NEEDLE);
   g.fillSmoothCircle(cx, cy, 13, HUB);
 }
 

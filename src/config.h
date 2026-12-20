@@ -32,7 +32,17 @@ constexpr uint32_t BUTTON_HOLD_MS = 3000;  // from this long: next unit
 
 // ---------------------------------------------------------------- Pressure
 // Everything outside the themes works in kg/cm2, like the stock gauge.
-constexpr float PRESSURE_WARN = 0.5f;  // below this every theme shows a warning
+//
+// Normal for the 1990 1.6 engine: 2.0-3.0 at 1000 rpm and 3.0-4.0 at 3000 rpm
+// (28-43 and 43-57 psi, mossmiata.com/miata-1990). The warning level is the
+// lowest figure quoted for a warm idle, about 11 psi. It suits idle only: with
+// no engine speed signal, pressure too low for high rpm cannot be recognised.
+constexpr float PRESSURE_WARN = 0.8f;        // warn below this
+constexpr float PRESSURE_WARN_CLEAR = 0.2f;  // and stop once this much above it
+
+constexpr uint32_t WARN_DELAY_MS = 500;         // ignore shorter dips
+constexpr uint32_t WARN_START_GRACE_MS = 5000;  // no flashing this soon after power-on
+constexpr uint32_t WARN_FLASH_MS = 250;         // red, then normal: 2 flashes a second
 
 // ---------------------------------------------------------------- Input
 // Desk setup only: potentiometer voltage in millivolts for zero and full scale.

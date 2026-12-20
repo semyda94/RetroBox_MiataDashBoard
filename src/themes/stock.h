@@ -191,8 +191,8 @@ inline void drawFace(lgfx::LovyanGFX& g, const Unit& unit) {
 }
 
 // The parts that change with the reading.
-inline void drawReading(lgfx::LovyanGFX& g, const Unit& unit, float kgPerCm2) {
-  if (kgPerCm2 < PRESSURE_WARN) tintOilCanRed(g);
+inline void drawReading(lgfx::LovyanGFX& g, const Unit& unit, float kgPerCm2, Warning warning) {
+  if (warning == Warning::STEADY) tintOilCanRed(g);
 
   const Point tip = polar(PIVOT, angleFromPressure(unit, kgPerCm2), MARK_RADIUS + 6.0f);
   g.drawWideLine(lroundf(PIVOT.x), lroundf(PIVOT.y), lroundf(tip.x), lroundf(tip.y), 3.3f, NEEDLE);

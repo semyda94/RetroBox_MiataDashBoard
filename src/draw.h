@@ -25,6 +25,16 @@ inline Point polar(Point pivot, float degrees, float radius) {
   return {pivot.x + radius * sinf(a), pivot.y - radius * cosf(a)};
 }
 
+// Turns the black background red and leaves white things white. Needs a 16-bit
+// sprite, where the first byte of each pixel holds five bits of red.
+inline void floodRed(LGFX_Sprite& sprite) {
+  constexpr uint8_t RED_LEVEL = 0xC0;
+  uint8_t* pixel = static_cast<uint8_t*>(sprite.getBuffer());
+  for (int i = 0; i < SIZE * SIZE; ++i, pixel += 2) {
+    if ((*pixel & 0xF8) < RED_LEVEL) *pixel = (*pixel & 0x07) | RED_LEVEL;
+  }
+}
+
 // The two functions below give smooth edges but are slow. Use them only for
 // the face, which is drawn once, and only on a black background.
 
