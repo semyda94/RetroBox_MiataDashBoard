@@ -1,9 +1,15 @@
 #include <Arduino.h>
 #include <Preferences.h>
+#include <driver/adc.h>
+#include <driver/gpio.h>
+#if CONFIG_IDF_TARGET_ESP32S3
+#include <driver/rtc_io.h>
+#endif
 
 #include "alarm.h"
 #include "button.h"
 #include "config.h"
+#include "sender.h"
 #include "themes.h"
 #include "units.h"
 
@@ -63,7 +69,7 @@ static const gauge::Unit& unit() { return gauge::UNITS[unitIndex]; }
 // that does not fit is dropped: the gauge must never wait for a computer.
 template <typename... Args>
 static void logf(const char* format, Args... args) {
-  char text[128];
+  char text[224];
   const int wanted = snprintf(text, sizeof(text), format, args...);
   const int length = min(wanted, (int)sizeof(text) - 1);
   if (length <= 0) return;
@@ -71,10 +77,18 @@ static void logf(const char* format, Args... args) {
   if (Serial0.availableForWrite() >= length) Serial0.write((const uint8_t*)text, length);
 }
 
-static void show(float pressure, gauge::Warning warning = gauge::Warning::NONE) {
+static void show(float pressure, gauge::Warning warning = gauge::Warning::NONE,
+                 bool noSignal = false) {
   face.pushSprite(&frame, 0, 0);
   theme().drawReading(frame, unit(), pressure, warning);
   if (warning == gauge::Warning::RED_SCREEN) gauge::floodRed(frame);
+  if (noSignal) {
+    frame.fillRect(40, 100, 160, 40, gauge::BLACK);
+    frame.setFont(&fonts::FreeSansBold12pt7b);
+    frame.setTextColor(gauge::WHITE);
+    frame.setTextDatum(textdatum_t::middle_center);
+    frame.drawString("NO SENDER", 120, 120);
+  }
   frame.pushSprite(0, 0);
 }
 
@@ -110,6 +124,31 @@ static float readMillivolts() {
   uint32_t total = 0;
   for (int i = 0; i < SAMPLES; ++i) total += analogReadMilliVolts(PIN_POT);
   return (float)total / SAMPLES;
+}
+
+// On the S3 a pin in analog use belongs to the RTC block, which has its own
+// pull-up switch. gpio_pullup_en() has no effect there.
+static void setPullUp(bool on) {
+  const gpio_num_t pin = (gpio_num_t)PIN_POT;
+#if CONFIG_IDF_TARGET_ESP32S3
+  if (on) rtc_gpio_pullup_en(pin); else rtc_gpio_pullup_dis(pin);
+#else
+  if (on) gpio_pullup_en(pin); else gpio_pullup_dis(pin);
+#endif
+}
+
+// A loose signal wire leaves the input floating, where it can drift through
+// believable pressures. Between readings the chip's weak pull-up (about 45k) is
+// on. A connected sender easily holds the input down against it; a loose wire
+// rises to 3.3 V. The pull-up shifts a real reading slightly, so it is off for
+// the reading that counts.
+//
+// Returns the raw count, 0-4095. analogRead() would switch the pull-up off first.
+static int pulledUpCount() {
+  const int count = adc1_get_raw((adc1_channel_t)digitalPinToAnalogChannel(PIN_POT));
+  setPullUp(false);
+  delay(1);  // R2 and C1 settle in about 0.5 ms
+  return count;
 }
 
 static float pressureFromMillivolts(float mv) {
@@ -158,6 +197,11 @@ void setup() {
     }
   }
 
+  if (INPUT_IS_SENDER) {
+    readMillivolts();  // sets the input up for pulledUpCount()
+    setPullUp(true);
+  }
+
   loadSettings();
   theme().drawFace(face, unit());
   startupSweep();
@@ -185,21 +229,27 @@ void loop() {
   }
   if (testing && millis() - testSince >= 5000) testing = false;
 
+  const int pulledUp = INPUT_IS_SENDER ? pulledUpCount() : 0;
   const float mv = readMillivolts();
-  const float target = testing ? 0.0f : pressureFromMillivolts(mv);
+  if (INPUT_IS_SENDER) setPullUp(true);
+  const float ohms = sender::ohmsFromMillivolts(mv);
+  const bool wireLoose = pulledUp > SENDER_LOOSE_COUNT;
+  const bool noSignal = INPUT_IS_SENDER && !testing && (wireLoose || !sender::plausible(ohms));
+  float target = INPUT_IS_SENDER ? sender::pressureFromOhms(ohms) : pressureFromMillivolts(mv);
+  if (testing || noSignal) target = 0.0f;
 
   // Ease toward the reading so the needle moves like a real one.
   const uint32_t now = millis();
   const float dt = (now - lastFrame) / 1000.0f;
   lastFrame = now;
   shown += (target - shown) * (1.0f - expf(-dt / 0.12f));
-  show(shown, alarm_.update(target, now));  // the warning does not wait for the needle
+  show(shown, alarm_.update(target, now), noSignal);  // the warning does not wait for the needle
   ++frames;
 
   if (now - lastLog >= 500) {
     lastLog = now;
-    logf("%7.1fs  input %4.0f mV  ->  %4.2f kg/cm2   (theme %s, unit %s, oil %s, frame %u, %u ms)\n",
-         now / 1000.0f, mv, target, theme().name, unit().label,
+    logf("%7.1fs  input %4.0f mV (pulled up %4d), %5.0f ohm%s  ->  %4.2f kg/cm2   (theme %s, unit %s, oil %s, frame %u, %u ms)\n",
+         now / 1000.0f, mv, pulledUp, ohms, noSignal ? " NO SENDER" : "", target, theme().name, unit().label,
          alarm_.flashing() ? "FLASHING" : (alarm_.low() ? "low" : "ok"), (unsigned)frames,
          (unsigned)(dt * 1000.0f));
   }

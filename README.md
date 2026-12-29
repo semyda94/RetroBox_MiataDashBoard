@@ -5,8 +5,15 @@ Digital dashboard for a 1990 Mazda MX-5 (Miata) NA.
 First step of the dashboard project: one small gauge on a 1.28" GC9A01 round
 screen, with a potentiometer standing in for the oil pressure sender.
 
-**Desk use only.** Never connect the ESP32 to the car's 12 V or to the sender
-wiring directly. That needs a power supply and input protection first.
+Never connect the ESP32 to the car's 12 V or to the car's own sender wire. For a
+parked test on the real sender, use the circuit in `wiring/sender_wiring.svg`,
+powered from a USB power bank.
+
+`INPUT_IS_SENDER` in `src/config.h` picks the input: `true` for the car's oil
+pressure sender, `false` for a potentiometer on the desk. In sender mode the
+screen says NO SENDER if the sender wire is broken or shorted, or if the signal
+wire to the ESP32 comes loose. The sender figures are
+not yet checked against a mechanical gauge.
 
 ## Wiring
 
