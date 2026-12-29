@@ -102,6 +102,47 @@ fine at idle is too low at high rpm.** Keep an eye on the needle.
 
 The levels and timing are in `src/config.h`.
 
+## Printed parts
+
+A desk box with the same 42.5 mm opening and 10 mm depth as the gauge in the
+car. It holds the screen, the ESP32-S3 DevKitC-1 board and a small breadboard
+potentiometer, with the jumper wires inside.
+
+| File | What it is | Print |
+|---|---|---|
+| `hardware/fit_test.stl` | Small plate to check the screen inserts, glass and window | First |
+| `hardware/box_front.stl` | Gauge face. The screen screws onto its back | Face down |
+| `hardware/box_lid.stl` | Top, sides and back. Knob hole, two button holes, USB opening | Upside down, top on the bed |
+| `hardware/box_base.stl` | Bottom, with the support for the ESP32 board | Flat |
+| `hardware/box_push_pins.stl` | Two pins that press BOOT and RST through the lid | Flat side down |
+
+No supports are needed. The files are already the right way up.
+
+| You also need | For |
+|---|---|
+| 8 M2 heat-set inserts, about 3.5 mm across and up to 4 mm long | 4 in the screen posts, 4 in the lid's bottom edge |
+| 4 M2 x 5 or M2 x 6 screws | Screen to front panel |
+| 4 M2 x 5 screws | Base to lid, from underneath |
+| 1 mm foam tape | Between the ESP32 board and its support |
+
+Putting it together:
+
+1. Press the inserts in with a soldering iron until they sit flush.
+2. Screw the screen onto the front panel, pins at the bottom. The picture then
+   needs turning in the firmware.
+3. Push the potentiometer up into its pocket under the lid, shaft through the
+   hole. A drop of glue holds it.
+4. Drop the push pins into their holes from inside, wide end down.
+5. Stick the ESP32 board on its support with the foam tape, USB end towards the
+   back, and plug in the jumper wires.
+6. Slide the front panel down into the lid's grooves, lower the lid over the
+   base, and screw the base on from underneath. The lid presses the board onto
+   its support.
+
+The ESP32 and potentiometer sizes come from data sheets, so measure yours and
+correct them at the top of `hardware/make_parts.py`. Then run
+`python3 hardware/make_parts.py` to make the files again.
+
 ## What you should see
 
 1. At power-on the needle sweeps to maximum and back. The screen works.
